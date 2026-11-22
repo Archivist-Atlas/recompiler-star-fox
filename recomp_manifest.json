@@ -1,0 +1,43 @@
+{
+  "id": "star-fox",
+  "name": "Star Fox",
+  "recompiler_name": "SpaceAnimalsRecomp (SerenityG4K)",
+  "title_ids": [
+    "0400E88025B1A000",
+    "0400E88025B1A800"
+  ],
+  "supported_versions": [
+    131072
+  ],
+  "expected_builds": [
+    {
+      "version": 131072,
+      "label": "Update 2.0.0 (v131072)",
+      "nso_build_ids": {
+        "main": "a7730d0f74d168d90422354c8317f76ff78ad938",
+        "rtld": "d7a368b573ce3def3c8ef1adebe16d91dc45608f",
+        "sdk": "41d4de4a3b78214ad20c896960df0e5ea0ed595f",
+        "subsdk0": "593524e167fecd3c7a42a184c9da3963b207f7c4",
+        "subsdk1": "9a28f421c8e4e9fda325fdcd963c93f9aa05e12b",
+        "subsdk2": "e07db55579b1943e3cd867967ed9a05a309bf2cd",
+        "subsdk3": "973102ab6bb2be3dc4f0c3a4c9e7e1c4dff3a71b"
+      },
+      "exefs_sha256": {
+        "main": "37466c29a0ce6261656b98670e6977fd7a6cfffe3ba4b411022313d694802716",
+        "main.npdm": "61a153205c0089887ddb2d7deb28bb94591674104d0c1174433dd966ac568332",
+        "rtld": "87c39fd59d4d6a763b63ec39e1fab3662f084e49e0b12aad235ff85b8a866772",
+        "sdk": "f306d21b0507dce55bd5c8c9a9fa48ffbf11f3cdc246c9fe78079895241546c9",
+        "subsdk0": "ab06fd16da9921d25a2196276ad523b510607625e257c03f7b5a4a7ca2b33c4c",
+        "subsdk1": "409ed2912dda8737a3dd9753c2d34c16544dff7c863b36e2647b66f5eb337f49",
+        "subsdk2": "517e7eb922bbe312740b9e4af4eab01aeeec6d5b230b5fa9ef28fcd897ed18d8",
+        "subsdk3": "164f09d5abfc3a31df47e2665087aabbf704943286806d1a5b685de675a22cd8"
+      }
+    }
+  ],
+  "default_output_subdir": "Star Fox",
+  "shortcut_name": "Star Fox",
+  "windows_entrypoint": "install.ps1",
+  "script": "install.ps1",
+  "icon": "game_icon.ico",
+  "description": "Recompile Star Fox (Nintendo Switch 2, Update 2.0.0 / v131072 depuis votre .nup ou dossier exefs/romfs) en exécutable Windows PC natif (Vulkan, mode fenêtré 720p par défaut, plein écran via F11, Échap pour quitter)."
+}

@@ -175,6 +175,14 @@ std::string racine_installation() {
     return d + PSEP;
 }
 
+std::string dossier_executable() {
+    char exe[MAX_PATH];
+    GetModuleFileNameA(nullptr, exe, MAX_PATH);
+    std::string d = exe;
+    const size_t p = d.find_last_of("\\/");
+    return p == std::string::npos ? "" : d.substr(0, p + 1);
+}
+
 #ifdef _WIN32
 bool existe(const std::string& p) { return !p.empty() && GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
 #else
@@ -182,11 +190,17 @@ bool existe(const std::string& p) { return plat_existe(p.c_str()); }
 #endif
 
 // Le manifeste (fullbuild.py) contient des chemins absolus : après un déplacement ou un renommage du dossier
-// d'installation (issue GitHub n° 4), on reprend les images dans <racine>\work.
+// d'installation (issue GitHub n° 4), on reprend les images dans <exe_dir>\work ou <racine>\work.
 std::string image_retrouvee(const std::string& chemin) {
     if (existe(chemin)) return chemin;
     const size_t p = chemin.find_last_of("\\/");
-    const std::string ici = racine_installation() + "work" PSEP + (p == std::string::npos ? chemin : chemin.substr(p + 1));
+    const std::string nom = (p == std::string::npos ? chemin : chemin.substr(p + 1));
+    const std::string local = dossier_executable() + "work" PSEP + nom;
+    if (existe(local)) {
+        HLOG("loader", "image found: %s (the manifest says %s)", local.c_str(), chemin.c_str());
+        return local;
+    }
+    const std::string ici = racine_installation() + "work" PSEP + nom;
     if (existe(ici)) {
         HLOG("loader", "image found: %s (the manifest says %s: folder moved?)", ici.c_str(), chemin.c_str());
         return ici;
@@ -194,11 +208,17 @@ std::string image_retrouvee(const std::string& chemin) {
     return chemin;
 }
 
-// Copie du joueur : celle du manifeste, sinon celle que passe le launcher (RECOMP_NUP), sinon un .nup à la racine
+// Copie du joueur : RECOMP_NUP (passée par le launcher de pré-lancement), sinon celle du manifeste, sinon un .nup à la racine
 void copie_retrouvee() {
+    if (const char* e = getenv("RECOMP_NUP"); e && existe(e)) {
+        if (g_nup_path != e) {
+            HLOG("loader", "copy overridden by RECOMP_NUP: %s", e);
+            g_nup_path = e;
+        }
+        return;
+    }
     if (existe(g_nup_path)) return;
     std::string trouvee;
-    if (const char* e = getenv("RECOMP_NUP"); e && existe(e)) trouvee = e;
     if (trouvee.empty()) {
         const std::string r = racine_installation();
 #ifdef _WIN32

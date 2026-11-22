@@ -1,0 +1,121 @@
+{
+  "game_name": "Star Fox",
+  "version": "Update 2.0.0 (PC Recomp)",
+  "icon": "game_icon.ico",
+  "icon_png": "game_icon.png",
+  "rom_env_var": "RECOMP_NUP",
+  "extract_nup": false,
+  "working_dir": ".",
+  "command": [
+    "recomp_main.exe"
+  ],
+  "options": [
+    {
+      "id": "fullscreen",
+      "category": "Affichage & Audio",
+      "env_var": "RECOMP_WINDOW",
+      "on_value": "borderless",
+      "off_value": "windowed",
+      "label": "Mode Plein Écran au démarrage (F11 pour basculer)",
+      "description": "Désactivé par défaut (fenêtré 1280x720). En jeu, appuyez sur F11 à tout moment pour basculer en plein écran, F1 pour le menu des options, et Échap pour quitter.",
+      "default": false
+    },
+    {
+      "id": "show_fps",
+      "category": "Affichage & Audio",
+      "env_var": "RECOMP_SHOW_FPS",
+      "on_value": "1",
+      "off_value": "0",
+      "label": "Afficher le compteur FPS (Overlay)",
+      "description": "Affiche les FPS en surimpression pendant la partie.",
+      "default": false
+    },
+    {
+      "id": "no_audio",
+      "category": "Affichage & Audio",
+      "env_var": "RECOMP_NO_AUDIO",
+      "on_value": "1",
+      "off_value": null,
+      "label": "Couper le son",
+      "description": "Désactive la sortie audio du jeu (XAudio2).",
+      "default": false
+    },
+    {
+      "id": "mouse_keyboard",
+      "category": "Gameplay & Hacks",
+      "env_var": "RECOMP_MOUSE_KEYBOARD",
+      "on_value": "true",
+      "off_value": "false",
+      "label": "Mode Souris & Clavier (Joy-Con 2 en mode souris)",
+      "description": "Émule le Joy-Con 2 droit posé comme une souris pour viser avec la souris PC (F9 pour libérer le curseur).",
+      "default": false
+    },
+    {
+      "id": "dlss_quality",
+      "category": "Rendu & Shaders",
+      "env_var": "RECOMP_DLSS",
+      "on_value": "quality",
+      "off_value": "off",
+      "label": "Activer NVIDIA DLSS Quality (RTX uniquement)",
+      "description": "Active la mise à l'échelle NVIDIA DLSS en mode Qualité (67 %) sur les cartes graphiques NVIDIA RTX.",
+      "default": false
+    },
+    {
+      "id": "fsr_quality",
+      "category": "Rendu & Shaders",
+      "env_var": "RECOMP_FSR",
+      "on_value": "quality",
+      "off_value": "off",
+      "label": "Activer AMD FidelityFX Super Resolution (FSR 3 / 4 Quality)",
+      "description": "Active la mise à l'échelle AMD FSR 3.1 / 4 en mode Qualité (67 %) sur toutes les cartes graphiques compatibles.",
+      "default": false
+    },
+    {
+      "id": "volumetric_fog",
+      "category": "Rendu & Shaders",
+      "env_var": "RECOMP_VOLUMETRIC_FOG",
+      "on_value": "true",
+      "off_value": "false",
+      "label": "Brouillard volumétrique (Volumetric Fog)",
+      "description": "Active le brouillard volumétrique du moteur. Désactiver améliore fortement les FPS sur les GPU modestes ou portables.",
+      "default": true
+    },
+    {
+      "id": "fast_rendering",
+      "category": "Rendu & Shaders",
+      "env_var": "RECOMP_FAST_RENDERING",
+      "on_value": "true",
+      "off_value": "false",
+      "label": "Optimisations rapides du rendu Vulkan (Fast Rendering)",
+      "description": "Active les optimisations de préparation des dessins et d'envoi au GPU. À désactiver uniquement en cas d'artefact visuel.",
+      "default": true
+    },
+    {
+      "id": "frame_pacing",
+      "category": "Synchronisation & Pipeline",
+      "env_var": "RECOMP_FRAME_PACING",
+      "on_value": "true",
+      "off_value": "false",
+      "label": "Cadence d'image régulière (Frame Pacing)",
+      "description": "Affiche chaque image à intervalle régulier (vblank virtuel) pour une fluidité constante sur les écrans 60-240 Hz.",
+      "default": true
+    },
+    {
+      "id": "memory_saver",
+      "category": "Mémoire GPU",
+      "env_var": "RECOMP_MEMORY_SAVER",
+      "on_value": "true",
+      "off_value": "false",
+      "label": "Économiseur de mémoire RAM / VRAM (Memory Saver)",
+      "description": "Alloue la mémoire à la demande et libère les pages de textures et zéros inutilisées pour économiser plusieurs Go de RAM.",
+      "default": true
+    }
+  ],
+  "env": {
+    "RECOMP_WINDOW": "windowed"
+  },
+  "expected_title_ids": [
+    "0400E88025B1A000",
+    "0400E88025B1A800"
+  ]
+}

@@ -126,11 +126,24 @@ LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (touche_menu(wp, lp)) return 0;
         break;
     case WM_KEYDOWN:
-        if (wp == VK_F11) {
+        if (wp == VK_F11 && !(lp & (1 << 30))) {
             set_borderless(h, !g_borderless);
             return 0;
         }
         if (touche_menu(wp, lp)) return 0;   // menu en jeu : F1 ou Inser l'ouvrent ; ouvert, il prend le clavier
+        if (wp == VK_ESCAPE && !(lp & (1 << 30))) {
+            const bool was_fs = g_borderless.load();
+            if (was_fs) set_borderless(h, false);
+            kbm_release();
+            const int ans = MessageBoxW(h, L"Voulez-vous quitter Star Fox ?", L"Star Fox",
+                                        MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
+            if (ans == IDYES) {
+                PostMessageW(h, WM_CLOSE, 0, 0);
+            } else if (was_fs) {
+                set_borderless(h, true);
+            }
+            return 0;
+        }
         break;
     case WM_MOUSEWHEEL: {   // menu en jeu : la molette fait défiler ses lignes (crans entiers, le reste est gardé)
         static int reste = 0;
@@ -185,30 +198,14 @@ void window_thread() {
                                    GetSystemMetrics(SM_CYSMICON), 0);
     wc.lpszClassName = L"recomp_main";
     RegisterClassExW(&wc);
-    {   // fenêtré : taille apparente d'avant la compatibilité DPI (2/3 de la sortie, en points), passée en pixels réels.
-        // À 100 %, rien ne change : trop grande pour l'écran, Windows la réduit à sa création, comme avant (2560×1421 sur
-        // un écran 1440p). Sur un écran mis à l'échelle, Windows ne réduisait que sa hauteur (3840×1421 sur un écran
-        // 2560×1440 à 150 %, plus large que l'écran) : elle tient maintenant dans la zone de travail, cadre compris,
-        // proportions gardées.
-        const double e = echelle_ecran();
-        if (e != 1.0) {
-            g_w = (int)lround(g_w * e);
-            g_h = (int)lround(g_h * e);
-            RECT zt{}, cadre{0, 0, 0, 0};
-            SystemParametersInfoW(SPI_GETWORKAREA, 0, &zt, 0);
-            AdjustWindowRectExForDpi(&cadre, WS_OVERLAPPEDWINDOW, FALSE, 0, GetDpiForSystem());
-            const int mw = (zt.right - zt.left) - (cadre.right - cadre.left), mh = (zt.bottom - zt.top) - (cadre.bottom - cadre.top);
-            if (mw > 0 && mh > 0 && (g_w > mw || g_h > mh)) {
-                const double r = std::min((double)mw / g_w, (double)mh / g_h);
-                g_w = (int)lround(g_w * r);
-                g_h = (int)lround(g_h * r);
-            }
-        }
-        HLOG("gfx", "host window %dx%d (Windows display scaling %.0f %%)", g_w, g_h, e * 100);
+    {
+        g_w = 1280;
+        g_h = 720;
+        HLOG("gfx", "host window %dx%d (Windows display scaling %.0f %%)", g_w, g_h, echelle_ecran() * 100);
     }
     RECT r{0, 0, g_w, g_h};
     AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, FALSE, 0, GetDpiForSystem());
-    g_hwnd = CreateWindowW(L"recomp_main", L"StarFox Remake [recompiled]", WS_OVERLAPPEDWINDOW,
+    g_hwnd = CreateWindowW(L"recomp_main", L"Star Fox (Switch recomp) - F11: fullscreen", WS_OVERLAPPEDWINDOW,
                            CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, nullptr,
                            nullptr, inst, nullptr);
     // RECOMP_WINDOW_HIDDEN=1 : la fenêtre existe (Vulkan y présente ses images) mais n'est jamais montrée, ni dans la
@@ -244,9 +241,8 @@ void gfx_open_window(int width, int height) {
 void* gfx_window_handle() { return g_hwnd; }
 
 void gfx_status(const char* text) {
-    char title[160];
-    snprintf(title, sizeof title, "StarFox Remake [recompiled]  -  %s", text);
-    if (g_hwnd) SetWindowTextA(g_hwnd, title);
+    (void)text;
+    if (g_hwnd) SetWindowTextW(g_hwnd, L"Star Fox (Switch recomp) - F11: fullscreen");
 }
 
 void gfx_screen_size(int* w, int* h) {
@@ -270,9 +266,6 @@ void gfx_count_frame(uint64_t frame) {
         g_fps_f0 = frame;
         static int n = 0;
         if (++n % 10 == 0) HLOG("gfx", "%.1f fps (frame %llu, Vulkan)", g_fps, (unsigned long long)frame);
-        char title[96];
-        snprintf(title, sizeof title, "StarFox Remake [recompiled]  -  %.0f fps", g_fps);
-        if (g_hwnd) SetWindowTextA(g_hwnd, title);
     }
 }
 

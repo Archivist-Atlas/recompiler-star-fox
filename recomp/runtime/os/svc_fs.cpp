@@ -75,6 +75,11 @@ struct Romfs {
     struct F {
         uint64_t off, size, nup_off;
         std::shared_ptr<std::vector<uint8_t>> host;   // contenu de remplacement (romfs_override/)
+#ifdef _WIN32
+        HANDLE hfile = INVALID_HANDLE_VALUE;          // fichier individuel si la source est un dossier
+#else
+        int hfile = -1;
+#endif
     };
     std::vector<F> files;
 #ifdef _WIN32
@@ -82,6 +87,7 @@ struct Romfs {
 #else
     int nup = -1;   // descripteur du .nup (lectures pread)
 #endif
+    bool is_folder = false;
     bool nup_ouvert() const {
 #ifdef _WIN32
         return nup != INVALID_HANDLE_VALUE;
@@ -100,14 +106,50 @@ struct Romfs {
     }
 
     void build() {
+        std::error_code ec_dir;
+        fs::path src_p = fs::u8path(g_nup_path);
+        fs::path folder_romfs;
+        if (fs::is_directory(src_p, ec_dir)) {
+            is_folder = true;
+            if (fs::is_directory(src_p / "romfs", ec_dir)) {
+                folder_romfs = src_p / "romfs";
+            } else if (fs::is_regular_file(src_p / "data.zip", ec_dir)) {
+                folder_romfs = src_p;
+            } else if (fs::is_directory(src_p / "updates", ec_dir)) {
+                int64_t best_v = -1;
+                for (auto& d : fs::directory_iterator(src_p / "updates", ec_dir)) {
+                    if (d.is_directory(ec_dir) && fs::is_directory(d.path() / "romfs", ec_dir)) {
+                        int64_t v = atoll(d.path().filename().u8string().c_str());
+                        if (v >= best_v) {
+                            best_v = v;
+                            folder_romfs = d.path() / "romfs";
+                        }
+                    }
+                }
+            }
+            HLOG("fs", "romfs folder source: %s", folder_romfs.u8string().c_str());
+            if (!folder_romfs.empty() && g_romfs.empty()) {
+                for (const char* fn : {"data.zip", "veclipse_build.cvar"}) {
+                    fs::path fp = folder_romfs / fn;
+                    if (fs::is_regular_file(fp, ec_dir)) {
+                        RomfsFile rf;
+                        rf.path = fn;
+                        rf.nup_offset = 0;
+                        rf.size = (uint64_t)fs::file_size(fp, ec_dir);
+                        g_romfs.push_back(rf);
+                    }
+                }
+            }
+        } else {
 #ifdef _WIN32
-        nup = CreateFileA(g_nup_path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                          FILE_ATTRIBUTE_NORMAL | FILE_FLAG_RANDOM_ACCESS, nullptr);
+            nup = CreateFileA(g_nup_path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                              FILE_ATTRIBUTE_NORMAL | FILE_FLAG_RANDOM_ACCESS, nullptr);
 #else
-        nup = open(g_nup_path.c_str(), O_RDONLY | O_CLOEXEC);
-        if (nup >= 0) posix_fadvise(nup, 0, 0, POSIX_FADV_RANDOM);
+            nup = open(g_nup_path.c_str(), O_RDONLY | O_CLOEXEC);
+            if (nup >= 0) posix_fadvise(nup, 0, 0, POSIX_FADV_RANDOM);
 #endif
-        if (!nup_ouvert()) HLOG("fs", "container not found: %s", g_nup_path.c_str());
+            if (!nup_ouvert()) HLOG("fs", "container not found: %s", g_nup_path.c_str());
+        }
         const uint32_t NONE = 0xFFFFFFFFu, NB = 3;
         std::vector<uint8_t> dirmeta, filemeta;
         auto put32 = [](std::vector<uint8_t>& v, uint32_t x) {
@@ -131,10 +173,35 @@ struct Romfs {
         char exe[MAX_PATH] = {};
         GetModuleFileNameA(nullptr, exe, MAX_PATH);
         std::string odir = exe;
-        odir = odir.substr(0, odir.find_last_of("\/") + 1) + "romfs_override" PSEP;
+        odir = odir.substr(0, odir.find_last_of("\\/") + 1) + "romfs_override" PSEP;
         for (size_t i = 0; i < g_romfs.size(); i++) {
             RomfsFile rf = g_romfs[i];
             std::shared_ptr<std::vector<uint8_t>> host;
+#ifdef _WIN32
+            HANDLE hfile = INVALID_HANDLE_VALUE;
+#else
+            int hfile = -1;
+#endif
+            if (is_folder && !folder_romfs.empty()) {
+                fs::path fp = folder_romfs / fs::u8path(rf.path);
+                if (fs::is_regular_file(fp, ec_dir)) {
+                    rf.size = (uint64_t)fs::file_size(fp, ec_dir);
+                    rf.nup_offset = 0;
+#ifdef _WIN32
+                    hfile = CreateFileW(fp.wstring().c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_RANDOM_ACCESS, nullptr);
+#else
+                    hfile = open(fp.u8string().c_str(), O_RDONLY | O_CLOEXEC);
+#endif
+                }
+            }
+#ifdef _WIN32
+            HANDLE active_handle = is_folder ? hfile : nup;
+            const bool handle_ok = active_handle != INVALID_HANDLE_VALUE;
+#else
+            int active_handle = is_folder ? hfile : nup;
+            const bool handle_ok = active_handle >= 0;
+#endif
             if (FILE* of = fopen((odir + rf.path).c_str(), "rb")) {
                 host = std::make_shared<std::vector<uint8_t>>();
                 uint8_t buf[65536];
@@ -142,7 +209,7 @@ struct Romfs {
                 fclose(of);
                 rf.size = host->size();
                 HLOG("fs", "romfs: /%s replaced by %s (%zu bytes)", rf.path.c_str(), (odir + rf.path).c_str(), host->size());
-            } else if (rf.path == "veclipse_build.cvar" && nup_ouvert() && rf.size < 65536 &&
+            } else if (rf.path == "veclipse_build.cvar" && handle_ok && rf.size < 65536 &&
                        !getenv("RECOMP_NO_CVAR_PATCH")) {
                 // Cadence : sans « out.desired_frame_time », le régulateur du moteur vise ≈ 18 ms (55 img/s).
                 // Une cible courte laisse l'écran virtuel (contre-pression à l'acquisition, nvn_gpu.cpp)
@@ -152,9 +219,9 @@ struct Romfs {
                 OVERLAPPED ov{};
                 ov.Offset = (DWORD)rf.nup_offset, ov.OffsetHigh = (DWORD)(rf.nup_offset >> 32);
                 DWORD got = 0;
-                if (ReadFile(nup, txt.data(), (DWORD)rf.size, &got, &ov) && got == rf.size) {
+                if (ReadFile(active_handle, txt.data(), (DWORD)rf.size, &got, &ov) && got == rf.size) {
 #else
-                if (pread(nup, txt.data(), rf.size, (off_t)rf.nup_offset) == (ssize_t)rf.size) {
+                if (pread(active_handle, txt.data(), rf.size, (off_t)rf.nup_offset) == (ssize_t)rf.size) {
 #endif
                     // entrées ajoutées : cadence, réglages PC (recomp_cvars), puis RECOMP_CVARS="nom=valeur;..."
                     std::vector<std::pair<std::string, std::string>> add;
@@ -208,7 +275,7 @@ struct Romfs {
             filehash[b] = off;
             filemeta.insert(filemeta.end(), rf.path.begin(), rf.path.end());
             filemeta.resize(filemeta.size() + padded - nlen, 0);
-            files.push_back(F{data, rf.size, rf.nup_offset, host});
+            files.push_back(F{data, rf.size, rf.nup_offset, host, hfile});
             HLOG("fs", "romfs: /%s (%.1f MB)", rf.path.c_str(), rf.size / 1048576.0);
             data = (data + rf.size + 15) & ~15ull;
         }
@@ -263,16 +330,18 @@ struct Romfs {
                     mem_ensure((uint64_t)dst, n);
                     for (uint64_t done = 0; done < n;) {
 #ifdef _WIN32
+                        HANDLE active_h = is_folder ? f->hfile : nup;
                         DWORD chunk = (DWORD)std::min<uint64_t>(n - done, 1u << 30), got = 0;
                         OVERLAPPED ov{};
                         ov.Offset = (DWORD)(src + done);
                         ov.OffsetHigh = (DWORD)((src + done) >> 32);
-                        if (!ReadFile(nup, dst + done, chunk, &got, &ov) || !got) {
+                        if (active_h == INVALID_HANDLE_VALUE || !ReadFile(active_h, dst + done, chunk, &got, &ov) || !got) {
                             // Échec autrefois silencieux : le jeu recevait des zéros sans qu'aucune ligne le dise.
                             const DWORD err = GetLastError();
 #else
+                        int active_h = is_folder ? f->hfile : nup;
                         unsigned long chunk = (unsigned long)std::min<uint64_t>(n - done, 1u << 30), got = 0;
-                        const ssize_t lu = pread(nup, dst + done, chunk, (off_t)(src + done));
+                        const ssize_t lu = active_h >= 0 ? pread(active_h, dst + done, chunk, (off_t)(src + done)) : -1;
                         if (lu > 0) got = (unsigned long)lu;
                         if (lu <= 0) {
                             const unsigned long err = lu < 0 ? (unsigned long)errno : 0;

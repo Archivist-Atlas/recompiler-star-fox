@@ -577,7 +577,6 @@ HostPad host_poll_input() {
         };
         if (libre(0x1C) && libre(0xE01C) && key_vk(VK_RETURN)) p.buttons |= BTN_A;   // Entrée, et celle du pavé
         if (libre(0x0E) && key_vk(VK_BACK)) p.buttons |= BTN_B;
-        if (libre(0x01) && key_vk(VK_ESCAPE)) p.buttons |= BTN_PLUS;
         if (libre(0x0F) && key_vk(VK_TAB)) p.buttons |= BTN_MINUS;
         p.lx = axis(actif[Settings::K_LS_LEFT], actif[Settings::K_LS_RIGHT]);
         p.ly = axis(actif[Settings::K_LS_DOWN], actif[Settings::K_LS_UP]);

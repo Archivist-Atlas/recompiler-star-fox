@@ -683,10 +683,15 @@ void dpi_compatible() {}
 void journal_systeme() {
     char exe[MAX_PATH] = {};
     GetModuleFileNameA(nullptr, exe, MAX_PATH);
+    std::string d_exe = exe;
+    const size_t p_exe = d_exe.find_last_of("\\/");
+    if (p_exe != std::string::npos) d_exe.resize(p_exe);
     std::string d = exe;
     for (int i = 0; i < 3 && d.find_last_of("\\/") != std::string::npos; i++) d = d.substr(0, d.find_last_of("\\/"));
     std::string version = "?";
-    if (FILE* f = fopen((d + PSEP "VERSION").c_str(), "rb")) {
+    FILE* f = fopen((d_exe + PSEP "VERSION").c_str(), "rb");
+    if (!f) f = fopen((d + PSEP "VERSION").c_str(), "rb");
+    if (f) {
         char b[32] = {};
         if (fgets(b, sizeof b, f)) version = b;
         fclose(f);

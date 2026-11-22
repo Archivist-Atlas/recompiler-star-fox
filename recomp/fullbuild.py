@@ -461,18 +461,33 @@ def write_manifest(names):
         nups = [f for f in os.listdir(proj) if f.endswith(".nup")]
         path = os.path.join(proj, nups[0]) if nups else None
     if path:
-        sys.path.insert(0, os.path.join(proj, "tools"))
-        import nup as nupmod
-        n = nupmod.Nup(path)
-        lines.append(f"nup {path}")
-        for i, c in enumerate(n.contents):
-            if c["type"] != 1:
-                continue
-            for p, fi in n.walk(i):
-                if p.startswith("romfs/") and not fi["compressed"]:
-                    lines.append(f"romfs 0x{fi['offset']:x} 0x{fi['size']:x} {p[len('romfs/'):]}")
-                elif p.startswith("romfs/"):
-                    print(f"romfs: {p} compressed in the .nup, ignored")
+        if os.path.isdir(path):
+            cand = path
+            upds = os.path.join(path, "updates")
+            if os.path.isdir(upds):
+                sub = [os.path.join(upds, d) for d in os.listdir(upds)
+                       if os.path.isdir(os.path.join(upds, d)) and os.path.isdir(os.path.join(upds, d, "romfs"))]
+                if sub:
+                    cand = max(sub, key=lambda p: int(os.path.basename(p)) if os.path.basename(p).isdigit() else -1)
+            romfs_dir = os.path.join(cand, "romfs") if os.path.isdir(os.path.join(cand, "romfs")) else cand
+            lines.append(f"nup {cand}")
+            for fn in sorted(os.listdir(romfs_dir)) if os.path.isdir(romfs_dir) else ():
+                fp = os.path.join(romfs_dir, fn)
+                if os.path.isfile(fp):
+                    lines.append(f"romfs 0x0 0x{os.path.getsize(fp):x} {fn}")
+        else:
+            sys.path.insert(0, os.path.join(proj, "tools"))
+            import nup as nupmod
+            n = nupmod.Nup(path)
+            lines.append(f"nup {path}")
+            for i, c in enumerate(n.contents):
+                if c["type"] != 1:
+                    continue
+                for p, fi in n.walk(i):
+                    if p.startswith("romfs/") and not fi["compressed"]:
+                        lines.append(f"romfs 0x{fi['offset']:x} 0x{fi['size']:x} {p[len('romfs/'):]}")
+                    elif p.startswith("romfs/"):
+                        print(f"romfs: {p} compressed in the .nup, ignored")
     os.makedirs(FULL, exist_ok=True)
     with open(os.path.join(FULL, "manifest.txt"), "w", encoding="utf-8") as fp:
         fp.write("\n".join(lines) + "\n")

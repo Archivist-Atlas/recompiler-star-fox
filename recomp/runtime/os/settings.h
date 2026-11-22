@@ -46,7 +46,7 @@ struct Settings {
     // (choisir_carte) : la première carte dont le nom le contient ; sinon la carte dédiée qui a le plus de mémoire vidéo.
     // Le DLSS ne sert que sur une carte NVIDIA RTX (dlss.cpp, carte_dlss).
     std::string gpu = "auto";
-    bool borderless = true;         // plein écran sans bordure (image pixel pour pixel) ; sinon fenêtré (Alt+Entrée bascule)
+    bool borderless = false;        // fenêtré 720p par défaut (F11 ou Alt+Entrée bascule en plein écran sans bordure)
     std::string language = "auto";  // langue du jeu (code Switch : fr, en-US, ja…), auto = celle de Windows
     int vibration = 100;             // intensité des vibrations de la manette, en % (0 : aucune)
     // Touches du clavier, une par action de la manette (recomp.ini, clés key_a, key_ls_up… écrites par la page

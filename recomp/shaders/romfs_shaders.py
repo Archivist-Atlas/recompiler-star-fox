@@ -35,7 +35,24 @@ CTL_MAGIC = 0x98761234
 
 class DataZip:
     def __init__(self, nup_path, content="patch"):
+        if os.path.isdir(nup_path):
+            cand = nup_path
+            upds = os.path.join(nup_path, "updates")
+            if os.path.isdir(upds):
+                sub = [os.path.join(upds, d) for d in os.listdir(upds)
+                       if os.path.isdir(os.path.join(upds, d)) and os.path.isfile(os.path.join(upds, d, "romfs", "data.zip"))]
+                if sub:
+                    cand = max(sub, key=lambda p: int(os.path.basename(p)) if os.path.basename(p).isdigit() else -1)
+            dz_path = os.path.join(cand, "romfs", "data.zip") if os.path.isfile(os.path.join(cand, "romfs", "data.zip")) else os.path.join(cand, "data.zip")
+            if not os.path.isfile(dz_path):
+                raise IOError(f"romfs/data.zip missing from folder: {nup_path}")
+            self._f = open(dz_path, "rb")
+            self.base = 0
+            self.size = os.path.getsize(dz_path)
+            self.entries = self._central_directory()
+            return
         self.N = nup.Nup(nup_path)
+        self._f = self.N.f
         ci = next(i for i in range(len(self.N.contents)) if self.N.label(i).startswith(content))
         fi = next(f for p, f in self.N.walk(ci) if p.endswith("romfs/data.zip"))
         if fi["compressed"]:
@@ -44,8 +61,8 @@ class DataZip:
         self.entries = self._central_directory()
 
     def _rd(self, off, n):
-        self.N.f.seek(self.base + off)
-        return self.N.f.read(n)
+        self._f.seek(self.base + off)
+        return self._f.read(n)
 
     def _central_directory(self):
         tail = self._rd(self.size - 4096, 4096)

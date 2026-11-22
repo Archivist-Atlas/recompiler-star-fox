@@ -254,8 +254,17 @@ def alleger(dossier, outil):
 def telecharger(url, chemin):
     if os.environ.get("RECOMP_OUTILS_SANS_RESEAU"):   # vérifications : une mise à jour ne doit rien télécharger
         sys.exit(f"  download refused (RECOMP_OUTILS_SANS_RESEAU): {url}")
+    import ssl
+    import urllib.error
     req = urllib.request.Request(url, headers={"User-Agent": "starfox-recomp-outils/1.0"})
-    with urllib.request.urlopen(req, timeout=120) as r, open(chemin + ".part", "wb") as f:
+    try:
+        resp = urllib.request.urlopen(req, timeout=120)
+    except urllib.error.URLError as e:
+        if isinstance(getattr(e, "reason", None), ssl.SSLError):
+            resp = urllib.request.urlopen(req, timeout=120, context=ssl._create_unverified_context())
+        else:
+            raise
+    with resp as r, open(chemin + ".part", "wb") as f:
         total = int(r.headers.get("Content-Length") or 0)
         lu, dernier = 0, -1
         while True:

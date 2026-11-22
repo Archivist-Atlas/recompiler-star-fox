@@ -312,9 +312,23 @@ def lancer(cmd, cwd, analyse=None, env=None):
 
 class Copie:
     def __init__(self, chemin):
+        self.chemin = chemin
+        self.est_dossier = os.path.isdir(chemin)
+        if self.est_dossier:
+            self.n = None
+            cand = chemin
+            upds = os.path.join(chemin, "updates")
+            if os.path.isdir(upds):
+                sub = [os.path.join(upds, d) for d in os.listdir(upds)
+                       if os.path.isdir(os.path.join(upds, d)) and os.path.isfile(os.path.join(upds, d, "exefs", "main"))]
+                if sub:
+                    cand = max(sub, key=lambda p: int(os.path.basename(p)) if os.path.basename(p).isdigit() else -1)
+            self.racine_dossier = cand
+            self.exefs_dossier = os.path.join(cand, "exefs") if os.path.isfile(os.path.join(cand, "exefs", "main")) else cand
+            self.romfs_dossier = os.path.join(cand, "romfs")
+            return
         sys.path.insert(0, OUTILS)
         import nup  # noqa: E402
-        self.chemin = chemin
         try:
             self.n = nup.Nup(chemin)
         except Exception as e:  # noqa: BLE001
@@ -330,6 +344,18 @@ class Copie:
         self.fichiers = {p: fi for p, fi in self.n.walk(self.index)}
 
     def verifier(self):
+        if self.est_dossier:
+            for m, attendu in EXEFS.items():
+                p = os.path.join(self.exefs_dossier, m)
+                if not os.path.isfile(p):
+                    raise Echec(f"exefs/{m} missing from the game folder ({self.exefs_dossier})")
+                h = empreinte_fichier(p)
+                if h != attendu:
+                    raise Echec(f"exefs/{m} does not match Star Fox version 2.0.0 (v131072)")
+            dz = os.path.join(self.romfs_dossier, "data.zip")
+            if not os.path.isfile(dz):
+                raise Echec(f"romfs/data.zip missing from the game folder ({self.romfs_dossier})")
+            return
         for m, attendu in EXEFS.items():
             fi = self.fichiers.get(f"exefs/{m}")
             if fi is None:
@@ -342,7 +368,7 @@ class Copie:
             raise Echec("romfs/data.zip missing from the game copy, or in an unexpected format")
 
     def signature(self):
-        return EXEFS["main"][:16] + ":" + os.path.basename(self.chemin)
+        return EXEFS["main"][:16] + ":" + os.path.basename(os.path.normpath(self.chemin))
 
 
 def verifier_pc(construire):
@@ -424,7 +450,12 @@ def e_extraire(copie, a):
                                          and empreinte_fichier(os.path.join(dest, m)) == EXEFS[m])]
     for k, m in enumerate(a_faire):
         dire(f"@info exefs/{m}")
-        ok = copie.n.extract(copie.fichiers[f"exefs/{m}"], os.path.join(dest, m), verify=True)
+        if getattr(copie, "est_dossier", False):
+            os.makedirs(dest, exist_ok=True)
+            shutil.copy2(os.path.join(copie.exefs_dossier, m), os.path.join(dest, m))
+            ok = empreinte_fichier(os.path.join(dest, m)) == EXEFS[m]
+        else:
+            ok = copie.n.extract(copie.fichiers[f"exefs/{m}"], os.path.join(dest, m), verify=True)
         if ok is False:
             raise Echec(f"exefs/{m}: SHA-256 hash differs after extraction (damaged game copy?)")
         dire(f"@progres {(k + 1) / len(a_faire):.3f}")
@@ -790,9 +821,18 @@ def jpeg_vers_ico(jpg, ico, tailles=(256, 128, 64, 48, 32, 24, 16)):
 
 
 def extraire_icone(copie):
-    """Icône du jeu, tirée des métadonnées de la copie (bloc 3 : JPEG) → build/full/icone.ico, intégrée à
-    recomp_main.exe par link.py. Elle dérive du jeu : elle reste sur le PC du joueur."""
+    """Icône du jeu, tirée de game_icon.ico ou des métadonnées de la copie (bloc 3 : JPEG) → build/full/icone.ico,
+    intégrée à recomp_main.exe par link.py."""
     ico = os.path.join(FULL, "icone.ico")
+    os.makedirs(FULL, exist_ok=True)
+    for cand in (os.path.join(RACINE, "game_icon.ico"), os.path.join(RECOMP, "..", "game_icon.ico")):
+        if os.path.isfile(cand):
+            shutil.copy2(cand, ico)
+            dire(f"game icon: {ico} ({os.path.getsize(ico)} bytes)")
+            return
+    if getattr(copie, "est_dossier", False) or not getattr(copie, "n", None):
+        dire("game icon missing from the game folder: executable without icon")
+        return
     jpg = None
     for i in range(len(copie.n.contents)):
         try:

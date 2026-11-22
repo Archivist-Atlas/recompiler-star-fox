@@ -50,8 +50,8 @@ native_resolution = true
 render_scale = 100
 
 ; Fenêtre : borderless (plein écran sans bordure, image pixel pour pixel) ou windowed (fenêtré).
-; Alt+Entrée bascule pendant le jeu.
-window_mode = borderless
+; F11 ou Alt+Entrée bascule pendant le jeu.
+window_mode = windowed
 
 [game]
 ; Langue du jeu : auto (celle de Windows), fr, en-US, en-GB, de, es, es-419, it, nl, pt, pt-BR, ja, ko,
