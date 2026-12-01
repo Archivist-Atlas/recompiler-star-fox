@@ -336,7 +336,12 @@ foreach ($sdir in $shortcutDirs) {
     New-Item -ItemType Directory -Force -Path $sdir | Out-Null
     $linkPath = Join-Path $sdir "$safeShortcutName.lnk"
     $link = $wsh.CreateShortcut($linkPath)
-    $link.TargetPath = $runner
+    if ($isLauncherExe -and (Test-Path -LiteralPath $launcherUiDst) -and (Test-Path -LiteralPath $launchConfigPath)) {
+        $link.TargetPath = $launcherUiDst
+        $link.Arguments = "--config `"$launchConfigPath`""
+    } else {
+        $link.TargetPath = $runner
+    }
     $link.WorkingDirectory = $Dir
     $link.Description = "$safeShortcutName - Native PC port (F11 Fullscreen)"
     if (Test-Path -LiteralPath $iconDst) { $link.IconLocation = "$iconDst,0" }
